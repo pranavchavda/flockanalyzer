@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flock Message Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        
+        .card h2 {
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .icon {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #718096;
+            margin-top: 5px;
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .button.secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+        
+        .button.secondary:hover {
+            background: #cbd5e0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .messages-list, .actionables-list {
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        
+        .message-item, .actionable-item {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #e2e8f0;
+        }
+        
+        .message-item:hover, .actionable-item:hover {
+            background: #edf2f7;
+        }
+        
+        .message-meta {
+            font-size: 0.8rem;
+            color: #718096;
+            margin-bottom: 8px;
+        }
+        
+        .message-text {
+            color: #2d3748;
+            line-height: 1.5;
+        }
+        
+        .actionable-type {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        
+        .type-task { background: #bee3f8; color: #2b6cb0; }
+        .type-deadline { background: #fed7d7; color: #c53030; }
+        .type-question { background: #c6f6d5; color: #2f855a; }
+        .type-decision { background: #fbb6ce; color: #b83280; }
+        
+        .priority-high { border-left-color: #f56565; }
+        .priority-medium { border-left-color: #ed8936; }
+        .priority-low { border-left-color: #48bb78; }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-left: 10px;
+        }
+        
+        .status-open { background: #fed7d7; color: #c53030; }
+        .status-in_progress { background: #feebc8; color: #dd6b20; }
+        .status-completed { background: #c6f6d5; color: #2f855a; }
+        
+        .webhook-info {
+            background: #e6fffa;
+            border: 1px solid #81e6d9;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .webhook-url {
+            font-family: 'Courier New', monospace;
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            word-break: break-all;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #718096;
+        }
+        
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Flock Message Analyzer</h1>
+            <p>Real-time message capture and actionable item extraction</p>
+        </div>
+        
+        <div class="dashboard">
+            <!-- Statistics Card -->
+            <div class="card">
+                <h2>
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+                    </svg>
+                    Statistics
+                </h2>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-number" id="total-messages">-</div>
+                        <div class="stat-label">Total Messages</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="total-actionables">-</div>
+                        <div class="stat-label">Actionable Items</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="open-actionables">-</div>
+                        <div class="stat-label">Open Items</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="completed-actionables">-</div>
+                        <div class="stat-label">Completed</div>
+                    </div>
+                </div>
+                <button class="button" onclick="loadStats()">Refresh Stats</button>
+            </div>
+            
+            <!-- Recent Messages Card -->
+            <div class="card">
+                <h2>
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/>
+                    </svg>
+                    Recent Messages
+                </h2>
+                <button class="button" onclick="loadMessages()">Load Messages</button>
+                <button class="button secondary" onclick="loadUnprocessedMessages()">Unprocessed Only</button>
+                <div class="messages-list" id="messages-list">
+                    <div class="loading">Click "Load Messages" to view recent messages</div>
+                </div>
+            </div>
+            
+            <!-- Actionable Items Card -->
+            <div class="card">
+                <h2>
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    Actionable Items
+                </h2>
+                <button class="button" onclick="loadActionables()">Load All</button>
+                <button class="button secondary" onclick="loadActionables('open')">Open Only</button>
+                <button class="button secondary" onclick="loadActionables('high')">High Priority</button>
+                <div class="actionables-list" id="actionables-list">
+                    <div class="loading">Click "Load All" to view actionable items</div>
+                </div>
+            </div>
+            
+            <!-- Webhook Configuration Card -->
+            <div class="card">
+                <h2>
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    Webhook Configuration
+                </h2>
+                <p>Configure your Flock outgoing webhook to point to this URL:</p>
+                <div class="webhook-url" id="webhook-url">Loading...</div>
+                <div class="webhook-info">
+                    <strong>Setup Instructions:</strong>
+                    <ol style="margin: 10px 0; padding-left: 20px;">
+                        <li>Go to <a href="https://dev.flock.com" target="_blank">Flock Developer Dashboard</a></li>
+                        <li>Create an outgoing webhook</li>
+                        <li>Set the callback URL to the URL shown above</li>
+                        <li>Select the channels you want to monitor</li>
+                        <li>Save the webhook configuration</li>
+                    </ol>
+                </div>
+                <button class="button" onclick="testWebhook()">Test Webhook</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set webhook URL on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const webhookUrl = `${window.location.origin}/api/flock-webhook`;
+            document.getElementById('webhook-url').textContent = webhookUrl;
+            loadStats();
+        });
+
+        // API helper functions
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(`/api${endpoint}`, options);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return await response.json();
+            } catch (error) {
+                console.error('API call failed:', error);
+                throw error;
+            }
+        }
+
+        // Load statistics
+        async function loadStats() {
+            try {
+                const [messagesResponse, actionablesStats] = await Promise.all([
+                    apiCall('/messages?limit=1000'),
+                    apiCall('/actionables/stats')
+                ]);
+                
+                document.getElementById('total-messages').textContent = messagesResponse.count || 0;
+                document.getElementById('total-actionables').textContent = actionablesStats.total || 0;
+                document.getElementById('open-actionables').textContent = actionablesStats.by_status?.open || 0;
+                document.getElementById('completed-actionables').textContent = actionablesStats.by_status?.completed || 0;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        // Load messages
+        async function loadMessages(processed = null) {
+            const listElement = document.getElementById('messages-list');
+            listElement.innerHTML = '<div class="loading">Loading messages...</div>';
+            
+            try {
+                let endpoint = '/messages?limit=20';
+                if (processed !== null) {
+                    endpoint += `&processed=${processed}`;
+                }
+                
+                const response = await apiCall(endpoint);
+                
+                if (response.messages && response.messages.length > 0) {
+                    listElement.innerHTML = response.messages.map(message => `
+                        <div class="message-item">
+                            <div class="message-meta">
+                                From: ${message.from_user} | To: ${message.to_chat} | 
+                                ${new Date(message.timestamp).toLocaleString()}
+                                ${message.processed ? '<span style="color: green;">✓ Processed</span>' : '<span style="color: orange;">⏳ Pending</span>'}
+                            </div>
+                            <div class="message-text">${message.text}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    listElement.innerHTML = '<div class="loading">No messages found</div>';
+                }
+            } catch (error) {
+                listElement.innerHTML = `<div class="error">Failed to load messages: ${error.message}</div>`;
+            }
+        }
+
+        // Load unprocessed messages
+        function loadUnprocessedMessages() {
+            loadMessages(false);
+        }
+
+        // Load actionable items
+        async function loadActionables(filter = null) {
+            const listElement = document.getElementById('actionables-list');
+            listElement.innerHTML = '<div class="loading">Loading actionable items...</div>';
+            
+            try {
+                let endpoint = '/actionables?limit=20';
+                if (filter === 'open') {
+                    endpoint += '&status=open';
+                } else if (filter === 'high') {
+                    endpoint += '&priority=high';
+                }
+                
+                const response = await apiCall(endpoint);
+                
+                if (response.actionables && response.actionables.length > 0) {
+                    listElement.innerHTML = response.actionables.map(item => `
+                        <div class="actionable-item priority-${item.priority}">
+                            <div>
+                                <span class="actionable-type type-${item.item_type}">${item.item_type.toUpperCase()}</span>
+                                <span class="status-badge status-${item.status}">${item.status.replace('_', ' ').toUpperCase()}</span>
+                            </div>
+                            <div style="margin: 8px 0; font-weight: 500;">${item.content}</div>
+                            <div style="font-size: 0.8rem; color: #718096;">
+                                Priority: ${item.priority} | Created: ${new Date(item.created_at).toLocaleString()}
+                                ${item.due_date ? ` | Due: ${new Date(item.due_date).toLocaleString()}` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    listElement.innerHTML = '<div class="loading">No actionable items found</div>';
+                }
+            } catch (error) {
+                listElement.innerHTML = `<div class="error">Failed to load actionable items: ${error.message}</div>`;
+            }
+        }
+
+        // Test webhook endpoint
+        async function testWebhook() {
+            try {
+                const response = await apiCall('/health');
+                alert(`Webhook endpoint is healthy! Status: ${response.status}`);
+            } catch (error) {
+                alert(`Webhook test failed: ${error.message}`);
+            }
+        }
+    </script>
+</body>
+</html>
+
+            <!-- Message Analysis Card -->
+            <div class="card">
+                <h2>
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Message Analysis
+                </h2>
+                <p>Analyze messages to extract actionable items using AI</p>
+                <div style="margin: 15px 0;">
+                    <button class="button" onclick="runDailyAnalysis()">Run Daily Analysis</button>
+                    <button class="button secondary" onclick="runCustomAnalysis()">Custom Analysis</button>
+                </div>
+                <div id="analysis-status" style="margin-top: 15px;"></div>
+                <div class="webhook-info" style="margin-top: 15px;">
+                    <strong>Analysis Status:</strong>
+                    <div style="margin: 10px 0;">
+                        <div>Processing Rate: <span id="processing-rate">-</span>%</div>
+                        <div>Unprocessed Messages: <span id="unprocessed-count">-</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set webhook URL on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const webhookUrl = `${window.location.origin}/api/flock-webhook`;
+            document.getElementById('webhook-url').textContent = webhookUrl;
+            loadStats();
+            loadAnalysisStatus();
+        });
+
+        // API helper functions
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(`/api${endpoint}`, options);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return await response.json();
+            } catch (error) {
+                console.error('API call failed:', error);
+                throw error;
+            }
+        }
+
+        // Load statistics
+        async function loadStats() {
+            try {
+                const [messagesResponse, actionablesStats] = await Promise.all([
+                    apiCall('/messages?limit=1000'),
+                    apiCall('/actionables/stats')
+                ]);
+                
+                document.getElementById('total-messages').textContent = messagesResponse.count || 0;
+                document.getElementById('total-actionables').textContent = actionablesStats.total || 0;
+                document.getElementById('open-actionables').textContent = actionablesStats.by_status?.open || 0;
+                document.getElementById('completed-actionables').textContent = actionablesStats.by_status?.completed || 0;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        // Load analysis status
+        async function loadAnalysisStatus() {
+            try {
+                const status = await apiCall('/analyze/status');
+                document.getElementById('processing-rate').textContent = status.processing_rate || 0;
+                document.getElementById('unprocessed-count').textContent = status.unprocessed_messages || 0;
+            } catch (error) {
+                console.error('Failed to load analysis status:', error);
+            }
+        }
+
+        // Run daily analysis
+        async function runDailyAnalysis() {
+            const statusElement = document.getElementById('analysis-status');
+            statusElement.innerHTML = '<div class="loading">Running daily analysis...</div>';
+            
+            try {
+                const response = await apiCall('/analyze/daily', { method: 'POST' });
+                statusElement.innerHTML = `
+                    <div style="background: #c6f6d5; color: #2f855a; padding: 10px; border-radius: 4px;">
+                        <strong>Analysis Complete!</strong><br>
+                        Messages analyzed: ${response.result.messages_analyzed}<br>
+                        Actionables extracted: ${response.result.actionables_extracted}<br>
+                        Messages processed: ${response.result.processed_count}
+                    </div>
+                `;
+                
+                // Refresh stats
+                loadStats();
+                loadAnalysisStatus();
+                
+            } catch (error) {
+                statusElement.innerHTML = `<div class="error">Analysis failed: ${error.message}</div>`;
+            }
+        }
+
+        // Run custom analysis
+        async function runCustomAnalysis() {
+            const days = prompt('How many days back should we analyze?', '1');
+            if (!days || isNaN(days)) return;
+            
+            const statusElement = document.getElementById('analysis-status');
+            statusElement.innerHTML = `<div class="loading">Analyzing last ${days} days...</div>`;
+            
+            try {
+                const response = await apiCall(`/analyze?days_back=${days}`, { method: 'POST' });
+                statusElement.innerHTML = `
+                    <div style="background: #c6f6d5; color: #2f855a; padding: 10px; border-radius: 4px;">
+                        <strong>Analysis Complete!</strong><br>
+                        Messages analyzed: ${response.result.messages_analyzed}<br>
+                        Actionables extracted: ${response.result.actionables_extracted}<br>
+                        Messages processed: ${response.result.processed_count}
+                    </div>
+                `;
+                
+                // Refresh stats
+                loadStats();
+                loadAnalysisStatus();
+                
+            } catch (error) {
+                statusElement.innerHTML = `<div class="error">Analysis failed: ${error.message}</div>`;
+            }
+        }
+
+        // Load messages
+        async function loadMessages(processed = null) {
+            const listElement = document.getElementById('messages-list');
+            listElement.innerHTML = '<div class="loading">Loading messages...</div>';
+            
+            try {
+                let endpoint = '/messages?limit=20';
+                if (processed !== null) {
+                    endpoint += `&processed=${processed}`;
+                }
+                
+                const response = await apiCall(endpoint);
+                
+                if (response.messages && response.messages.length > 0) {
+                    listElement.innerHTML = response.messages.map(message => `
+                        <div class="message-item">
+                            <div class="message-meta">
+                                From: ${message.from_user} | To: ${message.to_chat} | 
+                                ${new Date(message.timestamp).toLocaleString()}
+                                ${message.processed ? '<span style="color: green;">✓ Processed</span>' : '<span style="color: orange;">⏳ Pending</span>'}
+                            </div>
+                            <div class="message-text">${message.text}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    listElement.innerHTML = '<div class="loading">No messages found</div>';
+                }
+            } catch (error) {
+                listElement.innerHTML = `<div class="error">Failed to load messages: ${error.message}</div>`;
+            }
+        }
+
+        // Load unprocessed messages
+        function loadUnprocessedMessages() {
+            loadMessages(false);
+        }
+
+        // Load actionable items
+        async function loadActionables(filter = null) {
+            const listElement = document.getElementById('actionables-list');
+            listElement.innerHTML = '<div class="loading">Loading actionable items...</div>';
+            
+            try {
+                let endpoint = '/actionables?limit=20';
+                if (filter === 'open') {
+                    endpoint += '&status=open';
+                } else if (filter === 'high') {
+                    endpoint += '&priority=high';
+                }
+                
+                const response = await apiCall(endpoint);
+                
+                if (response.actionables && response.actionables.length > 0) {
+                    listElement.innerHTML = response.actionables.map(item => `
+                        <div class="actionable-item priority-${item.priority}">
+                            <div>
+                                <span class="actionable-type type-${item.item_type}">${item.item_type.toUpperCase()}</span>
+                                <span class="status-badge status-${item.status}">${item.status.replace('_', ' ').toUpperCase()}</span>
+                            </div>
+                            <div style="margin: 8px 0; font-weight: 500;">${item.content}</div>
+                            <div style="font-size: 0.8rem; color: #718096;">
+                                Priority: ${item.priority} | Created: ${new Date(item.created_at).toLocaleString()}
+                                ${item.due_date ? ` | Due: ${new Date(item.due_date).toLocaleString()}` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    listElement.innerHTML = '<div class="loading">No actionable items found</div>';
+                }
+            } catch (error) {
+                listElement.innerHTML = `<div class="error">Failed to load actionable items: ${error.message}</div>`;
+            }
+        }
+
+        // Test webhook endpoint
+        async function testWebhook() {
+            try {
+                const response = await apiCall('/health');
+                alert(`Webhook endpoint is healthy! Status: ${response.status}`);
+            } catch (error) {
+                alert(`Webhook test failed: ${error.message}`);
+            }
+        }
+    </script>
+</body>
+</html>
